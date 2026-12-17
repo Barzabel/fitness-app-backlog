@@ -1,0 +1,42 @@
+name: Registration CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - name: Compile and lint
+        run: |
+          python -m compileall -q src
+          ruff check src tests
+          ruff format --check src tests
+      - name: Check behavior and coverage
+        run: |
+          python -m coverage run --branch --source=src -m pytest -q
+          python -m coverage report --show-missing --fail-under=80
+          python -m coverage xml -o coverage.xml
+      - name: Package tested sources
+        run: git archive --format=zip -o fitness-registration.zip HEAD src tests README.md requirements.txt pytest.ini
+      - uses: actions/upload-artifact@v7
+        with:
+          name: fitness-registration
+          if-no-files-found: error
+          path: |
+            fitness-registration.zip
+            coverage.xml
